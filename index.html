@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aviator Master Jubayer - Mega Controller Board</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #060913; color: #cbd5e1; padding: 35px 15px; }
+        
+        .admin-max-bound { max-width: 1200px; margin: 0 auto; }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #141b2d;
+            padding-bottom: 20px;
+            margin-bottom: 35px;
+        }
+
+        header h1 { color: #fff; font-size: 24px; font-weight: 800; text-transform: uppercase; }
+        header h1 span { color: #ff1f6d; }
+        
+        .counter-badge {
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid #00f3ff;
+            color: #00f3ff;
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 25px;
+        }
+
+        .data-card {
+            background: #0b1120;
+            border: 1px solid #16223f;
+            border-radius: 20px;
+            padding: 22px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+        }
+
+        .data-card.approved-state {
+            border-color: #10b981;
+            background: #051410;
+        }
+
+        .badge-status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .badge-status.pending { background: #ffaa00; color: #000; }
+        .badge-status.approved { background: #10b981; color: #fff; }
+
+        .data-row { margin-bottom: 10px; font-size: 14px; }
+        .data-row strong { color: #94a3b8; }
+        .data-row span { color: #fff; font-weight: 600; }
+
+        .highlight-data-pill {
+            background: #141f36;
+            color: #00f3ff;
+            padding: 2px 8px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+
+        .preview-screenshot {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 12px;
+            margin: 15px 0;
+            border: 1px solid #1a294d;
+            cursor: zoom-in;
+            transition: 0.2s;
+        }
+
+        .preview-screenshot:hover {
+            transform: scale(1.02);
+            border-color: #ff1f6d;
+        }
+
+        .control-btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .action-button-core {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: 0.2s;
+        }
+
+        .btn-approve-action { background: #10b981; color: #fff; }
+        .btn-approve-action:hover { background: #059669; }
+        .btn-purge-action { background: #ef4444; color: #fff; }
+        .btn-purge-action:hover { background: #dc2626; }
+    </style>
+</head>
+<body>
+
+<div class="admin-max-bound">
+    <header>
+        <h1>Aviator Master <span>Jubayer Panel</span></h1>
+        <div class="counter-badge" id="total-req-counter">Total Inbound Requests: 0</div>
+    </header>
+
+    <div class="grid-layout" id="admin-deck-slot">
+        </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyCuw2qlNyKGWnpRDLgbP2PyFaLOJQB8HSs",
+        authDomain: "ff-tournament-jbr.firebaseapp.com",
+        databaseURL: "https://ff-tournament-jbr-default-rtdb.firebaseio.com",
+        projectId: "ff-tournament-jbr",
+        storageBucket: "ff-tournament-jbr.firebasestorage.app"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const dbInstance = firebase.database();
+
+    // 8 Character Secure Key Generator Helper Loop
+    function generateSecureRandomKey() {
+        const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let keyResult = 'JUB-';
+        for (let i = 0; i < 5; i++) {
+            keyResult += characters.charAt(Math.floor(Math.random() * characters.length));
+        }
+        return keyResult; // Returns formatting like JUB-K7X28
+    }
+
+    // Realtime Database Stream Socket Reader
+    dbInstance.ref('payments').on('value', (snapshot) => {
+        const displayDeck = document.getElementById('admin-deck-slot');
+        const topCounter = document.getElementById('total-req-counter');
+        displayDeck.innerHTML = "";
+
+        if(!snapshot.exists()) {
+            topCounter.innerText = "Total Inbound Requests: 0";
+            displayDeck.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:60px; color:#4b5563; font-size:16px;">কোনো পেমেন্ট সাবমিশন ডেটা পাওয়া যায়নি।</div>`;
+            return;
+        }
+
+        let loopCounterInt = 0;
+
+        snapshot.forEach((childNode) => {
+            loopCounterInt++;
+            const dataKey = childNode.key;
+            const payload = childNode.val();
+
+            const cardDomNode = document.createElement('div');
+            cardDomNode.className = `data-card ${payload.status === 'approved' ? 'approved-state' : ''}`;
+
+            cardDomNode.innerHTML = `
+                <span class="badge-status ${payload.status}">${payload.status}</span>
+                <div>
+                    <div class="data-row"><strong>ইউজার আইডি:</strong> <span>${payload.userId}</span></div>
+                    <div class="data-row"><strong>প্যাকেজ মেয়াদ:</strong> <span style="color:#ffaa00">${payload.duration}</span></div>
+                    <div class="data-row"><strong>টাকার পরিমাণ:</strong> <span>${payload.price} BDT</span></div>
+                    <div class="data-row"><strong>গেটওয়ে মেথড:</strong> <span style="text-transform:uppercase; color:#00f3ff;">${payload.method}</span></div>
+                    <div class="data-row"><strong>ট্রানজেকশন আইডি:</strong> <span class="highlight-data-pill">${payload.txnId}</span></div>
+                    ${payload.generatedKey ? `<div class="data-row"><strong>প্রদত্ত পাসওয়ার্ড:</strong> <span style="color:#00ff66; font-family:monospace; font-size:15px;">${payload.generatedKey}</span></div>` : ''}
+                </div>
+
+                <a href="${payload.screenshot}" target="_blank">
+                    <img src="${payload.screenshot}" class="preview-screenshot" title="Click to open full picture scale">
+                </a>
+
+                <div class="control-btn-group">
+                    ${payload.status === 'pending' ? 
+                        `<button class="action-button-core btn-approve-action" onclick="approveRequestNode('${dataKey}')">Approve & Generate Password</button>` :
+                        `<button class="action-button-core" style="background:#1e293b; color:#64748b; cursor:not-allowed;" disabled>Activated Member</button>`
+                    }
+                    <button class="action-button-core btn-purge-action" onclick="purgeRequestNode('${dataKey}')">Delete Document</button>
+                </div>
+            `;
+            displayDeck.appendChild(cardDomNode);
+        });
+
+        topCounter.innerText = "Total Inbound Requests: " + loopCounterInt;
+    });
+
+    // Core Data Node State Mutations Trigger
+    function approveRequestNode(targetNodeKey) {
+        if(confirm("আপনি কি এই পেমেন্টটি নিশ্চিত করতে চান? 'OK' চাপলে পাসওয়ার্ড তৈরি হবে এবং ইউজারের অ্যাপ স্ক্রিন আনলক হবে।")) {
+            const newlyFormedKey = generateSecureRandomKey();
+
+            // ১. পেমেন্ট রিকোয়েস্ট আপডেট করা হচ্ছে
+            dbInstance.ref('payments/' + targetNodeKey).update({
+                status: "approved",
+                generatedKey: newlyFormedKey
+            }).then(() => {
+                // ২. ইউজারের এই কি-টি গ্লোবাল 'approved_keys' নোডে রাইট করা হচ্ছে যাতে সে লগইন করতে পারে
+                dbInstance.ref('approved_keys/' + newlyFormedKey).set({
+                    assignedTo: targetNodeKey,
+                    timestamp: Date.now()
+                }).then(() => {
+                    alert("রিকোয়েস্ট সফলভাবে অনুমোদিত হয়েছে! জেনারেটেড কি: " + newlyFormedKey);
+                });
+            });
+        }
+    }
+
+    // Hard Delete Operations Core Execution Loop
+    function purgeRequestNode(targetNodeKey) {
+        if(confirm("আপনি কি এই ডেটা অবজেক্টটি ডাটাবেজ থেকে চিরতরে মুছে ফেলতে চান?")) {
+            dbInstance.ref('payments/' + targetNodeKey).remove().then(() => {
+                alert("রেকর্ড ডাটাবেজ থেকে মুছে ফেলা হয়েছে।");
+            });
+        }
+    }
+</script>
+</body>
+</html>
